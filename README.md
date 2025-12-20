@@ -141,11 +141,10 @@ Adding new tools is straightforward:
 
 ## Responsible Use Warning
 
-> **This software is provided for educational and research purposes.**
 
 ### Important Considerations
 
-- **File System Access**: The agent can read, write, and modify files within the `agent_workspace` directory. While sandboxed, always review the agent's actions before running in production environments.
+- **File System Access**: The agent can read, write, and modify files within the `agent_workspace` directory. While sandboxed, always review the agent's actions.
 
 - **External API Calls**: The agent makes calls to external AI providers and search APIs. Be aware of:
   - API costs associated with LLM usage
@@ -157,8 +156,6 @@ Adding new tools is straightforward:
   - Monitor the agent's output
   - Use in a controlled environment first
 
-- **No Warranty**: This software is provided "as is" without warranty of any kind. The authors are not responsible for any damages or unintended consequences from using this software.
-
 ### Best Practices
 
 1. Always run with `--verbose` flag initially to understand the agent's behavior
@@ -166,6 +163,3 @@ Adding new tools is straightforward:
 3. Review the `agent_workspace` directory contents regularly
 4. Keep API keys secure and never commit them to version control
 
-## License
-
-This project is for educational purposes. See LICENSE file for details.
