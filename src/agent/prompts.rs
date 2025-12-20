@@ -1,4 +1,3 @@
-// src/agent/prompts.rs
 use std::sync::Arc;
 
 use crate::Tool;
@@ -20,7 +19,6 @@ pub fn build_react_prompt(
         .collect::<Vec<_>>()
         .join("\n");
 
-    // Get memory within token budget
     let recent_memory = memory.format_for_prompt(memory_token_budget);
 
     format!(
@@ -63,7 +61,10 @@ Final Answer: The result of 2 + 2 is 4.
 Recent history:
 {recent_memory}
 
-Now solve the goal. Remember: Action and Action Input must be on SEPARATE lines.
+Now solve the goal. 
+
+CRITICAL: You MUST put "Action:" on its own line after "Thought:".
+CRITICAL: You MUST put "Action Input:" on its own line after "Action:".
 
 Question: {goal}
 Thought:"#,

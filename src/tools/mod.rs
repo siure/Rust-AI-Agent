@@ -1,4 +1,3 @@
-// src/tools/mod.rs
 //! Tool definitions and trait for the agent.
 
 mod calculator_tool;
@@ -15,7 +14,6 @@ use serde_json::Value;
 pub use calculator_tool::CalculatorTool;
 pub use datetime_tool::DateTimeTool;
 pub use file_ops_tool::FileTool;
-pub use result::{FileResult, ToolResult};
 pub use web_search::WebSearchTool;
 
 /// Trait for tools that the agent can use

@@ -1,4 +1,8 @@
-// src/tools/file_ops_tool.rs
+//! Sandboxed file operations tool.
+//!
+//! Provides read, write, append, list, and delete operations within
+//! a restricted base directory to prevent unauthorized file access.
+
 use super::Tool;
 use super::result::ToolOutput;
 use super::schema::{FileOperationInput, schema_to_json};
@@ -19,6 +23,19 @@ impl FileTool {
     }
 
     fn validate_path(&self, user_path: &str) -> Result<PathBuf, FileError> {
+        // Handle empty path, ".", or "./" as the base directory itself
+        let user_path = user_path.trim();
+        if user_path.is_empty() || user_path == "." || user_path == "./" {
+            // Return the base directory itself for listing
+            return self
+                .base_dir
+                .canonicalize()
+                .map_err(|e| FileError::PathValidation(format!("Invalid base directory: {}", e)));
+        }
+
+        // Strip leading "./" if present
+        let user_path = user_path.strip_prefix("./").unwrap_or(user_path);
+
         if Path::new(user_path).is_absolute() {
             return Err(FileError::PathValidation(
                 "Absolute paths are not allowed".to_string(),
@@ -34,9 +51,11 @@ impl FileTool {
                         "Path traversal (..) is not allowed".to_string(),
                     ));
                 }
+                // Allow CurDir (.) in the middle of paths like "./foo"
+                // since we've already stripped leading "./"
                 std::path::Component::CurDir => {
                     return Err(FileError::PathValidation(
-                        "Path traversal (.) is not allowed".to_string(),
+                        "Path traversal (.) is not allowed in the middle of paths".to_string(),
                     ));
                 }
                 _ => {}
@@ -81,12 +100,13 @@ impl FileTool {
             normalized
         };
 
-        if let Some(ext) = canonical_path.extension() {
-            if ext == "exe" || ext == "sh" || ext == "bat" {
-                return Err(FileError::ExecutableNotAllowed(
-                    canonical_path.display().to_string(),
-                ));
-            }
+        if canonical_path
+            .extension()
+            .is_some_and(|ext| ext == "exe" || ext == "sh" || ext == "bat")
+        {
+            return Err(FileError::ExecutableNotAllowed(
+                canonical_path.display().to_string(),
+            ));
         }
 
         Ok(canonical_path)

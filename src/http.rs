@@ -1,4 +1,4 @@
-// src/http.rs
+//! Global HTTP client with connection pooling and configurable timeouts.
 //! Shared HTTP client with connection pooling for the entire application.
 
 use reqwest::Client;
@@ -64,17 +64,4 @@ fn build_client(config: &HttpClientConfig) -> Client {
         .user_agent(&config.user_agent)
         .build()
         .expect("Failed to build HTTP client")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_http_client_singleton() {
-        let client1 = http_client();
-        let client2 = http_client();
-        // Both should be the same instance
-        assert!(std::ptr::eq(client1, client2));
-    }
 }

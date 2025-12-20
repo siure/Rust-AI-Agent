@@ -1,4 +1,3 @@
-// src/clients/openrouter.rs
 use super::{ApiError, ChatProvider, Message, ProviderPreferences, StreamResponse};
 use crate::http::http_client;
 use crate::retry::{RetryConfig, retry_with_backoff};
@@ -47,6 +46,7 @@ impl OpenRouterClient {
         }
     }
 
+    #[allow(dead_code)]
     pub fn with_retry_config(mut self, config: RetryConfig) -> Self {
         self.retry_config = config;
         self
@@ -67,7 +67,7 @@ impl OpenRouterClient {
         };
 
         let response = http_client()
-            .post(&format!("{}/chat/completions", self.base_url))
+            .post(format!("{}/chat/completions", self.base_url))
             .header("Authorization", format!("Bearer {}", self.api_key))
             .header("Content-Type", "application/json")
             .json(&request_body)
@@ -147,13 +147,15 @@ impl ChatProvider for OpenRouterClient {
                                 continue;
                             }
 
+                            #[allow(clippy::collapsible_if)]
                             if let Ok(chunk) = serde_json::from_str::<ChatResponse>(data) {
-                                if let Some(choice) = chunk.choices.first() {
-                                    if let Some(delta) = &choice.delta {
-                                        if let Some(text) = &delta.content {
-                                            content.push_str(text);
-                                        }
-                                    }
+                                if let Some(text) = chunk
+                                    .choices
+                                    .first()
+                                    .and_then(|c| c.delta.as_ref())
+                                    .and_then(|d| d.content.as_ref())
+                                {
+                                    content.push_str(text);
                                 }
                             }
                         }

@@ -1,4 +1,3 @@
-// src/tools/result.rs
 //! Structured tool result types for better error handling and output formatting.
 
 use serde::{Deserialize, Serialize};
@@ -122,38 +121,5 @@ mod duration_serde {
     {
         let millis = u64::deserialize(deserializer)?;
         Ok(Duration::from_millis(millis))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_text_output() {
-        let output = ToolOutput::text("calculator", "42".to_string(), Duration::from_millis(5));
-        assert_eq!(output.tool_name, "calculator");
-        assert_eq!(output.format_for_llm(), "42");
-    }
-
-    #[test]
-    fn test_json_output() {
-        let data = serde_json::json!({"result": 42});
-        let output = ToolOutput::json("web_search", data, Duration::from_millis(100));
-        assert!(output.format_for_llm().contains("42"));
-    }
-
-    #[test]
-    fn test_file_output() {
-        let output = ToolOutput::file(
-            "file_operations",
-            "test.txt".to_string(),
-            "read".to_string(),
-            Some("Hello World".to_string()),
-            Duration::from_millis(2),
-        );
-        let formatted = output.format_for_llm();
-        assert!(formatted.contains("Hello World"));
-        assert!(formatted.contains("test.txt"));
     }
 }

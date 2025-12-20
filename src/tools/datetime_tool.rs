@@ -1,4 +1,3 @@
-// src/tools/datetime_tool.rs
 use super::Tool;
 use super::result::ToolOutput;
 use super::schema::{DateTimeInput, schema_to_json};

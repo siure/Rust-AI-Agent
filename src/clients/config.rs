@@ -1,4 +1,6 @@
-// src/clients/config.rs
+//! Provider configuration for selecting and initializing API clients.
+//!
+//! Supports OpenAI and OpenRouter providers through environment variables.
 
 use super::{ChatProvider, openai::OpenAIClient, openrouter::OpenRouterClient};
 use crate::error::ApiError;

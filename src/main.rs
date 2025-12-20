@@ -1,4 +1,10 @@
-// src/main.rs
+//! # Rust AI Agent
+//!
+//! CLI entry point for the autonomous AI agent.
+//!
+//! This module handles command-line argument parsing and orchestrates
+//! the agent's execution in either single-goal or interactive chat mode.
+
 mod agent;
 mod clients;
 mod error;
@@ -9,6 +15,7 @@ mod tools;
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use clients::{ChatProvider, ProviderConfig, ProviderPreferences};
+use colored::Colorize;
 use dotenv::dotenv;
 use std::io::{self, Write};
 use std::sync::Arc;
@@ -21,7 +28,6 @@ use crate::agent::memory::MemoryConfig;
 /// AI Agent CLI - An autonomous AI agent with tool use capabilities
 #[derive(Parser, Debug)]
 #[command(name = "rust-agent")]
-#[command(author = "Your Name")]
 #[command(version = "0.1.0")]
 #[command(about = "An autonomous AI agent that can use tools to accomplish tasks")]
 struct Cli {
@@ -32,12 +38,12 @@ struct Cli {
     #[arg(short, long)]
     goal: Option<String>,
 
-    /// Model to use (e.g., "openai/gpt-4", "anthropic/claude-3")
-    #[arg(short, long, default_value = "openai/gpt-4o-mini")]
+    /// Model to use
+    #[arg(short, long, default_value = "openai/gpt-oss-120b:free")]
     model: String,
 
     /// Maximum iterations for the agent
-    #[arg(long, default_value = "5")]
+    #[arg(long, default_value = "10")]
     max_iterations: usize,
 
     /// Disable streaming output
@@ -97,11 +103,11 @@ async fn run_single_goal(
     provider_prefs: Option<&ProviderPreferences>,
     verbose: bool,
 ) -> Result<()> {
-    println!("\n🎯 Goal: {}\n", goal);
+    println!("\n{} {}\n", "[Goal]".cyan().bold(), goal.white());
 
     match agent.run(goal, model, provider_prefs).await {
-        Ok(result) => println!("\n✅ Success: {}", result),
-        Err(e) => eprintln!("\n❌ Failed: {}", e),
+        Ok(result) => println!("\n{} {}", "[Success]".green().bold(), result),
+        Err(e) => eprintln!("\n{} {}", "[Failed]".red().bold(), e),
     }
 
     if verbose {
@@ -117,73 +123,74 @@ async fn run_chat_mode(
     provider_prefs: Option<&ProviderPreferences>,
     verbose: bool,
 ) -> Result<()> {
-    println!("\n🤖 AI Agent Chat Mode");
-    println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
-    println!("Type your goals or questions. Commands:");
-    println!("  /quit, /exit  - Exit chat mode");
-    println!("  /clear        - Clear conversation memory");
-    println!("  /memory       - Show memory trace");
-    println!("  /help         - Show this help");
-    println!("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
+    println!("\n{}", "═══ AI Agent Chat Mode ═══".cyan().bold());
+    println!(
+        "{}",
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━".dimmed()
+    );
+    println!("\nType your goals or questions. Commands:");
+    println!("  {}  - Exit chat mode", "/quit, /exit".yellow());
+    println!("  {}        - Clear conversation memory", "/clear".yellow());
+    println!("  {}       - Show memory trace", "/memory".yellow());
+    println!("  {}         - Show this help", "/help".yellow());
+    println!(
+        "\n{}",
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━".dimmed()
+    );
 
     loop {
-        // Print prompt
-        print!("You: ");
+        print!("\n{} ", "You:".green().bold());
         io::stdout().flush()?;
 
-        // Read user input
         let mut input = String::new();
         io::stdin().read_line(&mut input)?;
         let input = input.trim();
 
-        // Handle empty input
         if input.is_empty() {
             continue;
         }
 
-        // Handle commands
         if input.starts_with('/') {
             match input.to_lowercase().as_str() {
                 "/quit" | "/exit" | "/q" => {
-                    println!("\n👋 Goodbye!\n");
+                    println!("\n{}\n", "Goodbye!".cyan());
                     break;
                 }
                 "/clear" => {
-                    // Create a fresh agent with same config
-                    println!("🧹 Memory cleared.\n");
+                    println!("{} Memory cleared.", "[Cleared]".yellow());
                     continue;
                 }
                 "/memory" => {
                     agent.print_memory_trace();
-                    println!();
                     continue;
                 }
                 "/help" => {
-                    println!("\nCommands:");
-                    println!("  /quit, /exit  - Exit chat mode");
-                    println!("  /clear        - Clear conversation memory");
-                    println!("  /memory       - Show memory trace");
-                    println!("  /help         - Show this help\n");
+                    println!("\n{}:", "Commands".cyan().bold());
+                    println!("  {}  - Exit chat mode", "/quit, /exit".yellow());
+                    println!("  {}        - Clear conversation memory", "/clear".yellow());
+                    println!("  {}       - Show memory trace", "/memory".yellow());
+                    println!("  {}         - Show this help", "/help".yellow());
                     continue;
                 }
                 _ => {
                     println!(
-                        "❓ Unknown command: {}. Type /help for available commands.\n",
-                        input
+                        "{} Unknown command: {}. Type {} for help.",
+                        "[?]".yellow(),
+                        input.red(),
+                        "/help".yellow()
                     );
                     continue;
                 }
             }
         }
 
-        // Run the goal
         println!();
         match agent.run(input.to_string(), model, provider_prefs).await {
             Ok(result) => {
-                println!("\n🤖 Agent: {}\n", result);
+                println!("\n{} {}", "[Agent]".cyan().bold(), result);
             }
             Err(e) => {
-                eprintln!("\n❌ Error: {}\n", e);
+                eprintln!("\n{} {}", "[Error]".red().bold(), e);
             }
         }
 
@@ -196,15 +203,30 @@ async fn run_chat_mode(
 }
 
 fn list_tools() {
-    println!("\n📦 Available Tools:");
-    println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
+    println!("\n{}", "═══ Available Tools ═══".cyan().bold());
+    println!(
+        "{}",
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━".dimmed()
+    );
 
-    println!("  calculator    - Evaluate mathematical expressions");
-    println!("  file_ops      - Read, write, and manage files in workspace");
-    println!("  datetime      - Get current date and time");
-    println!("  web_search    - Search the web for information");
+    println!(
+        "  {} - Evaluate mathematical expressions",
+        "calculator".yellow()
+    );
+    println!(
+        "  {}   - Read, write, and manage files",
+        "file_ops".yellow()
+    );
+    println!("  {}    - Get current date and time", "datetime".yellow());
+    println!(
+        "  {}  - Search the web for information",
+        "web_search".yellow()
+    );
 
-    println!("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
+    println!(
+        "\n{}",
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━".dimmed()
+    );
 }
 
 #[tokio::main]
@@ -259,7 +281,9 @@ async fn main() -> Result<()> {
             } else {
                 // Default: start chat mode
                 println!(
-                    "💡 Tip: Use --goal \"your goal\" for single-task mode, or `chat` for interactive mode.\n"
+                    "{}: Use {} for single-task mode.\n",
+                    "Tip".blue().bold(),
+                    "--goal \"your goal\"".yellow()
                 );
                 run_chat_mode(&mut agent, &cli.model, Some(&provider_prefs), cli.verbose).await?;
             }

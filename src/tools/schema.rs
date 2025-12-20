@@ -1,4 +1,3 @@
-// src/tools/schema.rs
 //! JSON Schema definitions for tool inputs using schemars.
 
 use schemars::JsonSchema;

@@ -1,4 +1,8 @@
-// src/tools/web_search.rs
+//! Web search tool using the Serper.dev API.
+//!
+//! Note: This tool is limited to one use per agent session
+//! to conserve API credits.
+
 use super::Tool;
 use super::result::ToolOutput;
 use super::schema::{WebSearchInput, schema_to_json};
@@ -15,7 +19,7 @@ use std::time::Instant;
 /// WebSearchTool with a one-time use limit to conserve API credits
 pub struct WebSearchTool {
     api_key: String,
-    /// Flag to track if the tool has been used
+    /// Flag to track if the tool has been used, to limit to one use per session to reduce API credits usage
     used: Arc<AtomicBool>,
 }
 
@@ -88,15 +92,14 @@ impl WebSearchTool {
             }
         }
 
-        if results.is_empty() {
-            if let Some(answer_box) = serper_response.answer_box {
-                results.push(SearchResult {
-                    title: answer_box.title.unwrap_or_else(|| "Answer".to_string()),
-                    url: answer_box.link.unwrap_or_default(),
-                    snippet: answer_box.answer.or(answer_box.snippet).unwrap_or_default(),
-                    date: None,
-                });
-            }
+        if results.is_empty() && serper_response.answer_box.is_some() {
+            let answer_box = serper_response.answer_box.unwrap();
+            results.push(SearchResult {
+                title: answer_box.title.unwrap_or_else(|| "Answer".to_string()),
+                url: answer_box.link.unwrap_or_default(),
+                snippet: answer_box.answer.or(answer_box.snippet).unwrap_or_default(),
+                date: None,
+            });
         }
 
         if results.is_empty() {
@@ -188,7 +191,7 @@ impl Tool for WebSearchTool {
             return Err(ToolError::WebSearch(err).into());
         }
 
-        println!("🔍 Searching: {}", query);
+        println!("[Search] Query: {}", query);
 
         match self.search_serper(query).await {
             Ok(results) => {

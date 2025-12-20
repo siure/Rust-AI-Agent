@@ -1,4 +1,3 @@
-// src/tools/calculator_tool.rs
 use super::Tool;
 use super::result::ToolOutput;
 use super::schema::{CalculatorInput, schema_to_json};

@@ -1,4 +1,12 @@
-// src/agent/agent.rs
+//! Core agent implementation using the ReAct (Reasoning and Acting) pattern.
+//!
+//! The agent operates in a loop:
+//! 1. Build a prompt with the goal, available tools, and memory context
+//! 2. Send to LLM and receive a "thought" with an action or final answer
+//! 3. If action: execute the tool and record the observation
+//! 4. If final answer: return the result
+//! 5. Repeat until max iterations or final answer
+
 use super::ActionParser;
 use super::build_react_prompt;
 use super::memory::{MemoryConfig, MemoryManager, MemoryPriority};
@@ -7,6 +15,7 @@ use crate::clients::Message;
 use crate::clients::ProviderPreferences;
 use crate::tools::Tool;
 use anyhow::Result;
+use colored::Colorize;
 use futures::StreamExt;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -51,6 +60,7 @@ pub struct Agent {
 }
 
 impl Agent {
+    #[allow(dead_code)]
     pub fn new(client: Arc<dyn ChatProvider>, max_iter: usize) -> Self {
         let config = AgentConfig {
             max_iterations: max_iter,
@@ -69,36 +79,43 @@ impl Agent {
     }
 
     pub fn print_memory_trace(&self) {
-        println!("\n📋 Full Memory Trace:");
+        println!("\n{}", "[Memory Trace]".cyan().bold());
         for entry in self.memory.entries() {
             let priority_icon = match entry.priority {
-                MemoryPriority::Critical => "🔴",
-                MemoryPriority::High => "🟠",
-                MemoryPriority::Normal => "🟢",
-                MemoryPriority::Low => "⚪",
+                MemoryPriority::Critical => "[!]".red().bold(),
+                MemoryPriority::High => "[H]".yellow(),
+                MemoryPriority::Normal => "[N]".white(),
+                MemoryPriority::Low => "[L]".dimmed(),
             };
             println!(
-                "[{}] {} {}: {}",
-                entry.timestamp, priority_icon, entry.role, entry.content
+                "{} {} {}: {}",
+                format!("[{}]", entry.timestamp).dimmed(),
+                priority_icon,
+                entry.role.cyan(),
+                entry.content
             );
         }
 
-        // Count entries by priority
         let mut priority_counts = std::collections::HashMap::new();
         for entry in self.memory.entries() {
             *priority_counts.entry(entry.priority).or_insert(0) += 1;
         }
 
         println!(
-            "\n📊 Memory stats: {} entries, ~{} tokens",
-            self.memory.entries().len(),
-            self.memory.total_tokens()
+            "\n{} Memory: {} entries, ~{} tokens",
+            "[Stats]".blue().bold(),
+            self.memory.entries().len().to_string().yellow(),
+            self.memory.total_tokens().to_string().yellow()
         );
         println!(
-            "Priority breakdown: Critical={}, High={}, Normal={}, Low={}",
+            "Priority: {}={}, {}={}, {}={}, {}={}",
+            "Critical".red(),
             priority_counts.get(&MemoryPriority::Critical).unwrap_or(&0),
+            "High".yellow(),
             priority_counts.get(&MemoryPriority::High).unwrap_or(&0),
+            "Normal".white(),
             priority_counts.get(&MemoryPriority::Normal).unwrap_or(&0),
+            "Low".dimmed(),
             priority_counts.get(&MemoryPriority::Low).unwrap_or(&0),
         );
     }
@@ -115,10 +132,18 @@ impl Agent {
     ) -> Result<String> {
         let parser = ActionParser::new();
 
-        println!("🤖 Agent starting: {}\n", goal);
+        println!("{} Starting: {}\n", "[Agent]".cyan().bold(), goal.white());
 
         for iteration in 0..self.config.max_iterations {
-            println!("\n--- Iteration {} ---", iteration + 1);
+            println!(
+                "\n{}",
+                format!(
+                    "━━━ Iteration {}/{} ━━━",
+                    iteration + 1,
+                    self.config.max_iterations
+                )
+                .dimmed()
+            );
 
             let prompt = build_react_prompt(
                 &goal,
@@ -132,7 +157,7 @@ impl Agent {
                 content: prompt,
             }];
 
-            println!("💭 Thinking...\n");
+            println!("{}", "[Thinking...]".yellow().italic());
 
             let response = if self.config.use_streaming && self.client.supports_streaming() {
                 self.stream_response(model, messages, provider_prefs)
@@ -145,15 +170,22 @@ impl Agent {
 
             let thought_text = response;
 
-            // Add with normal priority
             self.memory.add("thought", thought_text.clone());
 
-            // Print first line as summary
-            println!("\n📝 {}", thought_text.lines().next().unwrap_or("..."));
+            println!(
+                "\n{} {}",
+                "[Thought]".blue().bold(),
+                thought_text.lines().next().unwrap_or("...").white()
+            );
 
             match parser.parse(&thought_text)? {
                 Action::ToolCall { name, input } => {
-                    println!("🔧 Action: {}({})", name, input);
+                    println!(
+                        "{} {}({})",
+                        "[Action]".magenta().bold(),
+                        name.yellow(),
+                        input.to_string().dimmed()
+                    );
 
                     self.memory.add("action", format!("{} ({})", name, input));
 
@@ -161,52 +193,51 @@ impl Agent {
                         Some(tool) => match tool.execute(input).await {
                             Ok(output) => {
                                 let formatted = output.format_for_llm();
-                                println!("⏱️  Tool completed in {:?}", output.duration);
+                                println!(
+                                    "{} Tool completed in {:?}",
+                                    "[Result]".green(),
+                                    output.duration
+                                );
                                 formatted
                             }
                             Err(e) => {
                                 let error_msg = format!("Error: {}", e);
-                                // Errors are high priority to keep
                                 self.memory.add_with_priority(
                                     "observation",
                                     error_msg.clone(),
                                     MemoryPriority::High,
                                 );
-                                println!(
-                                    "👁️  Observation: {}",
-                                    error_msg.lines().next().unwrap_or("...")
+                                eprintln!(
+                                    "{} {}",
+                                    "[Error]".red().bold(),
+                                    error_msg.lines().next().unwrap_or("...").red()
                                 );
-                                continue; // Skip the normal observation add below
+                                continue;
                             }
                         },
                         None => {
-                            let error_msg = format!("Error: Tool '{}' not found", name);
-                            // Tool not found is critical
+                            let error_msg = format!("Tool '{}' not found", name);
                             self.memory.add_with_priority(
                                 "observation",
                                 error_msg.clone(),
                                 MemoryPriority::High,
                             );
-                            println!(
-                                "👁️  Observation: {}",
-                                error_msg.lines().next().unwrap_or("...")
-                            );
-                            continue; // Skip the normal observation add below
+                            eprintln!("{} {}", "[Error]".red().bold(), error_msg.red());
+                            continue;
                         }
                     };
 
                     println!(
-                        "👁️  Observation: {}",
-                        observation.lines().next().unwrap_or("...")
+                        "{} {}",
+                        "[Observation]".cyan(),
+                        observation.lines().next().unwrap_or("...").dimmed()
                     );
 
-                    // Normal observations are low priority
                     self.memory
                         .add_with_priority("observation", observation, MemoryPriority::Low);
                 }
                 Action::FinalAnswer { result } => {
-                    println!("\n✅ Final Answer: {}", result);
-                    // Final answers are critical to keep
+                    println!("\n{} {}", "[Complete]".green().bold(), result.white());
                     self.memory.add_with_priority(
                         "final_answer",
                         result.clone(),

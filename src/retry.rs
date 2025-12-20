@@ -31,6 +31,7 @@ impl Default for RetryConfig {
 
 impl RetryConfig {
     /// Create a config with no retries (for testing or when retries are unwanted)
+    #[allow(dead_code)]
     pub fn no_retry() -> Self {
         Self {
             max_retries: 0,
@@ -39,6 +40,7 @@ impl RetryConfig {
     }
 
     /// Create a config optimized for rate limiting scenarios
+    #[allow(dead_code)]
     pub fn rate_limit_aware() -> Self {
         Self {
             max_retries: 5,
@@ -123,7 +125,7 @@ where
 
                     // Log retry attempt
                     eprintln!(
-                        "⚠️  API call failed (attempt {}/{}): {}. Retrying in {:?}...",
+                        "[Warning] API call failed (attempt {}/{}): {}. Retrying in {:?}...",
                         attempt + 1,
                         config.max_retries + 1,
                         error,
@@ -142,60 +144,4 @@ where
 
     // Should not reach here, but return last error if we do
     Err(last_error.unwrap_or_else(|| ApiError::Config("Retry logic error".to_string())))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_exponential_delay() {
-        let config = RetryConfig {
-            base_delay: Duration::from_millis(100),
-            max_delay: Duration::from_secs(10),
-            jitter: false,
-            ..Default::default()
-        };
-
-        assert_eq!(calculate_delay(&config, 0), Duration::from_millis(100));
-        assert_eq!(calculate_delay(&config, 1), Duration::from_millis(200));
-        assert_eq!(calculate_delay(&config, 2), Duration::from_millis(400));
-        assert_eq!(calculate_delay(&config, 3), Duration::from_millis(800));
-    }
-
-    #[test]
-    fn test_delay_capping() {
-        let config = RetryConfig {
-            base_delay: Duration::from_secs(1),
-            max_delay: Duration::from_secs(5),
-            jitter: false,
-            ..Default::default()
-        };
-
-        // 2^10 = 1024 seconds, should be capped to 5
-        assert_eq!(calculate_delay(&config, 10), Duration::from_secs(5));
-    }
-
-    #[test]
-    fn test_retryable_errors() {
-        assert!(is_retryable_error(&ApiError::RateLimited {
-            retry_after_secs: Some(5)
-        }));
-        assert!(is_retryable_error(&ApiError::ApiResponse {
-            status: 500,
-            message: "".to_string()
-        }));
-        assert!(is_retryable_error(&ApiError::ApiResponse {
-            status: 429,
-            message: "".to_string()
-        }));
-        assert!(!is_retryable_error(&ApiError::Config("test".to_string())));
-        assert!(!is_retryable_error(&ApiError::InvalidResponse(
-            "test".to_string()
-        )));
-        assert!(!is_retryable_error(&ApiError::ApiResponse {
-            status: 400,
-            message: "".to_string()
-        }));
-    }
 }

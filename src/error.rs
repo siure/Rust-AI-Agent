@@ -1,4 +1,3 @@
-// src/error.rs
 //! Centralized error types for the rust-agent using thiserror.
 //!
 //! Some error variants are defined for future use and extensibility.
@@ -102,11 +101,3 @@ pub enum WebSearchError {
     #[error("Search API error: {0}")]
     ApiError(String),
 }
-
-/// Result type alias using AgentError
-#[allow(dead_code)]
-pub type AgentResult<T> = Result<T, AgentError>;
-
-/// Result type alias for tool operations
-#[allow(dead_code)]
-pub type ToolResult<T> = Result<T, ToolError>;
