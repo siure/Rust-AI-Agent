@@ -129,12 +129,22 @@ impl Agent {
         self.memory.clear();
     }
 
+    /// Reset tool state for a new goal (e.g., web search usage counter)
+    pub fn reset_tools(&self) {
+        for tool in self.tools.values() {
+            tool.reset();
+        }
+    }
+
     pub async fn run(
         &mut self,
         goal: String,
         model: &str,
         provider_prefs: Option<&ProviderPreferences>,
     ) -> Result<String> {
+        // Reset tool state for new goal (e.g., web search limit)
+        self.reset_tools();
+
         let parser = ActionParser::new();
 
         println!("{} Starting: {}\n", "[Agent]".cyan().bold(), goal.white());

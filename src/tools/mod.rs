@@ -34,6 +34,10 @@ pub trait Tool: Send + Sync {
         })
     }
 
+    /// Reset tool state for a new goal/question (e.g., usage counters)
+    /// Default implementation does nothing.
+    fn reset(&self) {}
+
     /// Execute the tool with the given parameters
     /// Returns structured output with metadata
     async fn execute(&self, args: Value) -> anyhow::Result<ToolOutput>;

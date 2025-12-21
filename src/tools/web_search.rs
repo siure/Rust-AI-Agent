@@ -170,6 +170,10 @@ impl Tool for WebSearchTool {
         schema_to_json::<WebSearchInput>()
     }
 
+    fn reset(&self) {
+        self.used.store(false, Ordering::SeqCst);
+    }
+
     async fn execute(&self, params: Value) -> anyhow::Result<ToolOutput> {
         let start = Instant::now();
 
