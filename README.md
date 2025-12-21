@@ -4,6 +4,8 @@ An autonomous, extensible AI agent built in Rust that can use various tools to a
 
 The agent uses a "Reasoning and Acting" (ReAct) pattern, allowing it to think through a problem, decide on an action, execute it using a tool, and observe the result before continuing.
 
+
+
 ## Features
 
 - **Autonomous Goal Pursuit**: Set a complex goal, and the agent iterates until it finds a solution or reaches the maximum iteration limit.

@@ -124,6 +124,11 @@ impl Agent {
         self.tools.insert(tool.name().to_string(), tool);
     }
 
+    /// Clear the agent's memory
+    pub fn clear_memory(&mut self) {
+        self.memory.clear();
+    }
+
     pub async fn run(
         &mut self,
         goal: String,

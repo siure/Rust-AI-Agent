@@ -33,14 +33,23 @@ impl Clone for WebSearchTool {
 }
 
 impl WebSearchTool {
-    pub fn new() -> Self {
-        let api_key = std::env::var("SERPER_API_KEY")
-            .expect("SERPER_API_KEY environment variable must be set");
+    /// Create a new WebSearchTool. Returns an error if SERPER_API_KEY is not set.
+    pub fn try_new() -> Result<Self, String> {
+        let api_key = std::env::var("SERPER_API_KEY").map_err(|_| {
+            "SERPER_API_KEY environment variable is not set. Web search will be unavailable."
+                .to_string()
+        })?;
 
-        Self {
+        Ok(Self {
             api_key,
             used: Arc::new(AtomicBool::new(false)),
-        }
+        })
+    }
+
+    /// Create a new WebSearchTool, panicking if API key is missing.
+    /// Prefer `try_new()` for graceful error handling.
+    pub fn new() -> Self {
+        Self::try_new().expect("SERPER_API_KEY environment variable must be set")
     }
 
     async fn search_serper(&self, query: &str) -> Result<Vec<SearchResult>, WebSearchError> {

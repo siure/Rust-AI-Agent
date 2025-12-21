@@ -91,7 +91,14 @@ fn setup_tools(agent: &mut Agent) -> Result<()> {
     agent.add_tool(Arc::new(tools::FileTool::new(sandbox)));
 
     agent.add_tool(Arc::new(tools::DateTimeTool));
-    agent.add_tool(Arc::new(tools::WebSearchTool::new()));
+
+    // Web search is optional - show warning if API key is missing
+    match tools::WebSearchTool::try_new() {
+        Ok(tool) => agent.add_tool(Arc::new(tool)),
+        Err(msg) => {
+            eprintln!("{} {}", "[Warning]".yellow().bold(), msg);
+        }
+    }
 
     Ok(())
 }
@@ -157,6 +164,7 @@ async fn run_chat_mode(
                     break;
                 }
                 "/clear" => {
+                    agent.clear_memory();
                     println!("{} Memory cleared.", "[Cleared]".yellow());
                     continue;
                 }

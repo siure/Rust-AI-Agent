@@ -130,6 +130,13 @@ impl MemoryManager {
         &self.entries
     }
 
+    /// Clear all memory entries and summary
+    pub fn clear(&mut self) {
+        self.entries.clear();
+        self.summary = None;
+        self.summary_tokens = 0;
+    }
+
     /// Get memory content that fits within the token budget
     /// Returns (summary_if_any, recent_entries)
     pub fn get_context(&self, available_tokens: usize) -> (Option<&str>, Vec<&MemoryEntry>) {
