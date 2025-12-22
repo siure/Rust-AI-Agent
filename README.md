@@ -141,27 +141,3 @@ Adding new tools is straightforward:
 
 2. Register the tool in `src/main.rs` within the `setup_tools` function.
 
-## Responsible Use Warning
-
-
-### Important Considerations
-
-- **File System Access**: The agent can read, write, and modify files within the `agent_workspace` directory. While sandboxed, always review the agent's actions.
-
-- **External API Calls**: The agent makes calls to external AI providers and search APIs. Be aware of:
-  - API costs associated with LLM usage
-  - Rate limits on search APIs
-  - Data sent to third-party services
-
-- **Autonomous Behavior**: The agent operates autonomously and may take unexpected actions. Always:
-  - Set appropriate iteration limits
-  - Monitor the agent's output
-  - Use in a controlled environment first
-
-### Best Practices
-
-1. Always run with `--verbose` flag initially to understand the agent's behavior
-2. Start with simple goals before attempting complex multi-step tasks
-3. Review the `agent_workspace` directory contents regularly
-4. Keep API keys secure and never commit them to version control
-
